@@ -1,10 +1,12 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:physical_trigger/features/scanner/aruco_frame_detector.dart';
+import 'package:physical_trigger/features/markers/marker_png_generator.dart';
 import 'package:physical_trigger/core/rules/rule_store.dart';
 import 'package:physical_trigger/main.dart';
 
@@ -17,9 +19,24 @@ void main() {
     await tester.tap(find.text('새 규칙 만들기'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '마커 테스트');
-    await tester.tap(find.text('규칙 저장'));
+    await tester.tap(find.text('자동화 저장'));
     await tester.pumpAndSettle();
     expect(find.text('마커 테스트'), findsOneWidget);
+  });
+
+  testWidgets('자동화를 삭제하면 저장소에서도 사라진다', (tester) async {
+    final store = InMemoryRuleStore();
+    await tester.pumpWidget(PhysicalTriggerApp(ruleStore: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('자동화 메뉴'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('삭제').last);
+    await tester.pumpAndSettle();
+    expect(find.text('자동화 삭제'), findsOneWidget);
+    await tester.tap(find.text('삭제').last);
+    await tester.pumpAndSettle();
+    expect(store.rules, isEmpty);
+    expect(find.textContaining('아직 자동화가 없어요'), findsOneWidget);
   });
 
   testWidgets('인쇄한 마커와 같은 사전의 ID 0을 기기에서 인식한다', (tester) async {
@@ -54,6 +71,42 @@ void main() {
       expect(observations.map((item) => item.id), contains(0));
     } finally {
       detector.dispose();
+    }
+  });
+  testWidgets('앱에서 만든 PNG가 같은 사전의 마커로 다시 인식된다', (tester) async {
+    final png = await MarkerPngGenerator().generate(7);
+    expect(png.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+    final codec = await ui.instantiateImageCodec(png);
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final image = frame.image;
+        expect(image.width, MarkerPngGenerator.outputPixels);
+        expect(image.height, MarkerPngGenerator.outputPixels);
+        final rgba = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!.buffer.asUint8List();
+        final gray = Uint8List(image.width * image.height);
+        for (var i = 0; i < gray.length; i++) {
+          gray[i] = rgba[i * 4];
+        }
+        final detector = ArucoFrameDetector();
+        try {
+          final observations = await detector.detectGray(
+            gray,
+            image.width,
+            image.height,
+            DateTime.now(),
+          );
+          expect(observations.map((item) => item.id), contains(7));
+        } finally {
+          detector.dispose();
+        }
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
     }
   });
 }

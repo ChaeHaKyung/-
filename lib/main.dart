@@ -6,6 +6,7 @@ import 'core/rules/rule_descriptions.dart';
 import 'core/rules/rule_store.dart';
 import 'features/rules/rule_editor_page.dart';
 import 'features/history/event_history_page.dart';
+import 'features/markers/marker_generator_page.dart';
 import 'features/scanner/scanner_page.dart';
 
 void main() => runApp(const PhysicalTriggerApp());
@@ -127,6 +128,40 @@ class _RulesPageState extends State<RulesPage> {
     await _saveRules();
   }
 
+  Future<void> _deleteRule(AutomationRule rule) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('자동화 삭제'),
+        content: Text('‘${rule.name}’ 자동화를 삭제할까요?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    // 저장에 실패하면 화면의 규칙도 그대로 남겨 데이터가 어긋나지 않게 한다.
+    final remaining = List<AutomationRule>.of(_rules)
+      ..removeWhere((item) => item.id == rule.id);
+    try {
+      await _store.save(remaining);
+      if (!mounted) return;
+      setState(() => _rules = remaining);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('자동화를 삭제했습니다.')));
+    } catch (_) {
+      if (mounted) _showStorageError();
+    }
+  }
+
   void _openScanner() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ScannerPage(rules: List.of(_rules))),
@@ -191,16 +226,43 @@ class _RulesPageState extends State<RulesPage> {
                   const SizedBox(height: 20),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
+                  else if (_rules.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 52),
+                      child: Center(
+                        child: Text(
+                          '아직 자동화가 없어요\n아래에서 첫 규칙을 만들어 보세요',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppPalette.muted,
+                            height: 1.6,
+                          ),
+                        ),
+                      ),
+                    )
                   else
                     for (final rule in _rules) ...[
                       _RuleCard(
                         rule: rule,
                         onTap: () => _openEditor(rule),
+                        onDelete: () => _deleteRule(rule),
                         onEnabledChanged: (value) => _setEnabled(rule, value),
                       ),
                       const SizedBox(height: 12),
                     ],
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const MarkerGeneratorPage(),
+                  ),
+                ),
+                icon: const Icon(Icons.grid_on_rounded),
+                label: const Text('마커 만들기'),
               ),
             ),
             Padding(
@@ -230,11 +292,13 @@ class _RuleCard extends StatelessWidget {
   const _RuleCard({
     required this.rule,
     required this.onTap,
+    required this.onDelete,
     required this.onEnabledChanged,
   });
 
   final AutomationRule rule;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
   final ValueChanged<bool> onEnabledChanged;
 
   @override
@@ -278,9 +342,18 @@ class _RuleCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppPalette.muted,
+                  PopupMenuButton<String>(
+                    tooltip: '자동화 메뉴',
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      color: AppPalette.muted,
+                    ),
+                    onSelected: (value) {
+                      if (value == 'delete') onDelete();
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'delete', child: Text('삭제')),
+                    ],
                   ),
                 ],
               ),

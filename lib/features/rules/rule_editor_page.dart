@@ -447,11 +447,9 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
 
   Widget _actionTile(int index) {
     final action = _actions[index];
-    return Container(
-      decoration: BoxDecoration(
-        color: AppPalette.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Material(
+      color: AppPalette.surface,
+      borderRadius: BorderRadius.circular(16),
       child: ListTile(
         onTap: () => _editAction(index),
         leading: CircleAvatar(

@@ -208,6 +208,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
+                        '실행 중 · 활성화된 자동화 ${widget.rules.where((rule) => rule.enabled).length}개',
+                        style: const TextStyle(
+                          color: AppPalette.blue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
                         ids.isEmpty
                             ? '마커를 카메라에 보여 주세요'
                             : '인식된 마커  ${ids.join(', ')}',

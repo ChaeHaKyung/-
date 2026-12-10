@@ -31,6 +31,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - integration_test/fixtures/network_marker_7.jpg
   # iOS 프로젝트의 생성된 Swift 패키지와 플러그인 연결 방식을 일치시킵니다.
   config:
     enable-swift-package-manager: true

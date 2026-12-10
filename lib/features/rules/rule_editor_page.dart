@@ -103,6 +103,40 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
     );
   }
 
+  Future<void> _ungroup(List<int> path) async {
+    final keepConditions = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('그룹 해제'),
+        content: const Text(
+          '그룹 안의 조건은 남기고 부모 그룹으로 옮깁니다. '
+          '이후에는 부모 그룹의 모두/하나라도 방식으로 평가됩니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('그룹 해제'),
+          ),
+        ],
+      ),
+    );
+    if (keepConditions != true || !mounted) return;
+    final parentPath = path.sublist(0, path.length - 1);
+    final index = path.last;
+    // 그룹 껍질만 없애고 하위 조건의 순서는 유지한다.
+    _changeGroup(parentPath, (parent) {
+      final nested = parent.children[index] as ConditionGroup;
+      final children = List<ConditionNode>.of(parent.children)
+        ..removeAt(index)
+        ..insertAll(index, nested.children);
+      return parent.copyWith(children: children);
+    });
+  }
+
   void _removeNode(List<int> groupPath, int index) {
     _changeGroup(groupPath, (group) {
       final children = List<ConditionNode>.of(group.children)..removeAt(index);
@@ -202,6 +236,11 @@ class _RuleEditorPageState extends State<RuleEditorPage> {
                   ),
                 ),
               ),
+              if (depth > 0)
+                TextButton(
+                  onPressed: () => _ungroup(path),
+                  child: const Text('그룹 해제'),
+                ),
               if (depth > 0 &&
                   path.isNotEmpty &&
                   _parentGroup(path).children.length > 1)

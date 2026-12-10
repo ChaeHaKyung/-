@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>같은 네트워크의 카메라 영상을 받아 마커 자동화를 실행합니다.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>인쇄된 ArUco 마커를 인식해 자동화 규칙을 실행하기 위해 카메라를 사용합니다.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

@@ -8,6 +8,7 @@ import 'features/rules/rule_editor_page.dart';
 import 'features/history/event_history_page.dart';
 import 'features/markers/marker_generator_page.dart';
 import 'features/scanner/scanner_page.dart';
+import 'features/scanner/network_camera_pages.dart';
 
 void main() => runApp(const PhysicalTriggerApp());
 
@@ -210,6 +211,14 @@ class _RulesPageState extends State<RulesPage> {
                       color: AppPalette.muted,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '현재 스캔 대기 · 활성화 ${_rules.where((rule) => rule.enabled).length}개',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppPalette.muted,
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -263,6 +272,21 @@ class _RulesPageState extends State<RulesPage> {
                 ),
                 icon: const Icon(Icons.grid_on_rounded),
                 label: const Text('마커 만들기'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: OutlinedButton.icon(
+                onPressed: _loading
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              NetworkCameraSetupPage(rules: List.of(_rules)),
+                        ),
+                      ),
+                icon: const Icon(Icons.videocam_outlined),
+                label: const Text('다른 카메라 연결'),
               ),
             ),
             Padding(
@@ -356,6 +380,18 @@ class _RuleCard extends StatelessWidget {
                     ],
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(left: 20),
+                child: Text(
+                  rule.enabled ? '스캔 대기' : '꺼짐',
+                  style: TextStyle(
+                    color: rule.enabled ? AppPalette.blue : AppPalette.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Padding(

@@ -1,6 +1,7 @@
-import 'dart:typed_data';
+import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:integration_test/integration_test.dart';
@@ -8,6 +9,7 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:physical_trigger/features/scanner/aruco_frame_detector.dart';
 import 'package:physical_trigger/features/markers/marker_png_generator.dart';
 import 'package:physical_trigger/core/rules/rule_store.dart';
+import 'package:physical_trigger/core/rules/automation_rule.dart';
 import 'package:physical_trigger/main.dart';
 
 void main() {
@@ -37,6 +39,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.rules, isEmpty);
     expect(find.textContaining('아직 자동화가 없어요'), findsOneWidget);
+  });
+
+  testWidgets('하위 그룹만 해제하면 조건은 유지된다', (tester) async {
+    final store = InMemoryRuleStore();
+    await tester.pumpWidget(PhysicalTriggerApp(ruleStore: store));
+    await tester.pumpAndSettle();
+    expect(find.text('현재 스캔 대기 · 활성화 1개'), findsOneWidget);
+    await tester.tap(find.text('새 규칙 만들기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '그룹 시험');
+    await tester.tap(find.text('그룹 추가').first);
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.ensureVisible(find.text('그룹 해제').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('그룹 해제').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('그룹 해제').last);
+    await tester.pumpAndSettle();
+    expect(find.text('하위 그룹'), findsNothing);
+    await tester.tap(find.text('자동화 저장'));
+    await tester.pumpAndSettle();
+    expect(store.rules!.last.conditionTree.children.length, 2);
+    expect(
+      store.rules!.last.conditionTree.children.every(
+        (node) => node is RuleCondition,
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('로컬 JPEG 카메라 주소에서 마커 ID 7을 읽는다', (tester) async {
+    final jpeg = (await rootBundle.load(
+      'integration_test/fixtures/network_marker_7.jpg',
+    )).buffer.asUint8List();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType('image', 'jpeg');
+      request.response.add(jpeg);
+      await request.response.close();
+    });
+    try {
+      await tester.pumpWidget(
+        PhysicalTriggerApp(ruleStore: InMemoryRuleStore()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다른 카메라 연결'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'http://127.0.0.1:${server.port}/snapshot',
+      );
+      await tester.tap(find.text('연결하고 스캔'));
+      for (var i = 0; i < 30 && find.text('인식된 마커 7').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pump();
+      }
+      expect(find.text('인식된 마커 7'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await server.close(force: true);
+    }
   });
 
   testWidgets('인쇄한 마커와 같은 사전의 ID 0을 기기에서 인식한다', (tester) async {

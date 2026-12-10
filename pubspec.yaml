@@ -1,0 +1,36 @@
+name: physical_trigger
+description: "Customizable ArUco-based physical automation platform"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  camera: ^0.12.2
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  opencv_dart: ^2.3.3
+  shared_preferences: ^2.5.6
+
+# iOS 빌드 훅이 없는 안정 버전으로 고정합니다.
+dependency_overrides:
+  shared_preferences_foundation: 2.5.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+# ArUco만 포함해 모바일 네이티브 라이브러리 크기를 제한합니다.
+hooks:
+  user_defines:
+    dartcv4:
+      include_modules:
+        - aruco

@@ -1,48 +1,137 @@
-// 사용자가 앱에서 조합할 수 있는 자동화 규칙의 최소 단위입니다.
-// 카메라 인식 코드와 UI가 이 모델에 의존하고, 서로 직접 연결되지 않게 합니다.
-
+// 마커 관측값을 조합하는 규칙 트리와, 순서대로 실행할 동작을 정의한다.
 enum ConditionJoin { all, any }
 
-enum ConditionKind { markerVisible }
+enum ConditionKind {
+  markerVisible,
+  markerAppeared,
+  markerDisappeared,
+  visibleFor,
+  inZone,
+  movedBy,
+  rotatedBy,
+  markersNear,
+}
 
-enum ActionKind { recordEvent }
+enum MarkerZone { top, bottom, left, right, center }
 
-class RuleCondition {
+enum ActionKind { recordEvent, notification, vibrate }
+
+sealed class ConditionNode {
+  const ConditionNode();
+}
+
+class ConditionGroup extends ConditionNode {
+  ConditionGroup({
+    required List<ConditionNode> children,
+    this.join = ConditionJoin.all,
+  }) : children = List.unmodifiable(children) {
+    if (children.isEmpty) throw ArgumentError('조건 그룹은 비어 있을 수 없습니다.');
+  }
+
+  final ConditionJoin join;
+  final List<ConditionNode> children;
+
+  ConditionGroup copyWith({
+    ConditionJoin? join,
+    List<ConditionNode>? children,
+  }) => ConditionGroup(
+    join: join ?? this.join,
+    children: children ?? this.children,
+  );
+}
+
+class RuleCondition extends ConditionNode {
+  const RuleCondition({
+    required this.kind,
+    required this.markerId,
+    this.otherMarkerId,
+    this.threshold = 0,
+    this.durationSeconds = 0,
+    this.zone = MarkerZone.center,
+  });
+
   const RuleCondition.markerVisible(this.markerId)
-    : kind = ConditionKind.markerVisible;
+    : kind = ConditionKind.markerVisible,
+      otherMarkerId = null,
+      threshold = 0,
+      durationSeconds = 0,
+      zone = MarkerZone.center;
 
   final ConditionKind kind;
   final int markerId;
+  final int? otherMarkerId;
+  // 이동·거리: 화면 너비 %, 회전: 도. 실제 cm 거리는 보정 전에는 사용하지 않는다.
+  final double threshold;
+  final int durationSeconds;
+  final MarkerZone zone;
 }
 
 class RuleAction {
-  const RuleAction.recordEvent() : kind = ActionKind.recordEvent;
+  const RuleAction.recordEvent()
+    : kind = ActionKind.recordEvent,
+      title = '',
+      body = '',
+      playSound = false,
+      showBanner = false;
+
+  const RuleAction.notification({
+    required this.title,
+    required this.body,
+    this.playSound = true,
+    this.showBanner = true,
+  }) : kind = ActionKind.notification;
+
+  const RuleAction.vibrate()
+    : kind = ActionKind.vibrate,
+      title = '',
+      body = '',
+      playSound = false,
+      showBanner = false;
 
   final ActionKind kind;
+  final String title;
+  final String body;
+  final bool playSound;
+  final bool showBanner;
 }
 
 class AutomationRule {
   AutomationRule({
     required this.id,
     required this.name,
-    required List<RuleCondition> conditions,
+    ConditionGroup? conditionTree,
+    List<RuleCondition>? conditions,
     required List<RuleAction> actions,
-    this.join = ConditionJoin.all,
+    ConditionJoin join = ConditionJoin.all,
     this.enabled = true,
-  }) : conditions = List.unmodifiable(conditions),
+  }) : conditionTree =
+           conditionTree ??
+           ConditionGroup(children: conditions ?? [], join: join),
        actions = List.unmodifiable(actions) {
     if (id.trim().isEmpty || name.trim().isEmpty) {
       throw ArgumentError('규칙 ID와 이름은 비어 있을 수 없습니다.');
     }
-    if (conditions.isEmpty || actions.isEmpty) {
-      throw ArgumentError('규칙에는 조건과 실행 동작이 각각 하나 이상 필요합니다.');
-    }
+    if (actions.isEmpty) throw ArgumentError('실행 동작이 하나 이상 필요합니다.');
   }
 
   final String id;
   final String name;
-  final List<RuleCondition> conditions;
+  final ConditionGroup conditionTree;
   final List<RuleAction> actions;
-  final ConditionJoin join;
   final bool enabled;
+
+  // 기존 규칙 화면과 저장 데이터에서 마커 ID 목록을 참조할 수 있게 한다.
+  List<RuleCondition> get conditions => _flatten(conditionTree).toList();
+  ConditionJoin get join => conditionTree.join;
+
+  Iterable<RuleCondition> _flatten(ConditionNode node) sync* {
+    switch (node) {
+      case RuleCondition condition:
+        yield condition;
+      case ConditionGroup group:
+        for (final child in group.children) {
+          yield* _flatten(child);
+        }
+    }
+  }
 }

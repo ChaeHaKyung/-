@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_palette.dart';
+import '../../core/actions/action_dispatcher.dart';
 import '../../core/rules/automation_rule.dart';
 import '../../core/rules/event_engine.dart';
 import 'aruco_frame_detector.dart';
@@ -21,12 +22,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   CameraController? _camera;
   ArucoFrameDetector? _detector;
   late EventEngine _engine;
+  final AutomationActionRunner _dispatcher = AutomationActionRunner();
   Future<void>? _pendingFrame;
   bool _processing = false;
   bool _closed = false;
   String? _error;
   Set<int> _visibleIds = {};
   String? _lastTriggeredRule;
+  String? _lastActionSummary;
   int _eventCount = 0;
   DateTime? _lastProcessedAt;
 
@@ -96,7 +99,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       final observations = await _detector!.detect(image, now);
       if (_closed || !mounted) return;
       final ids = observations.map((item) => item.id).toSet();
-      final events = _engine.evaluate(visibleMarkerIds: ids, observedAt: now);
+      final events = _engine.evaluate(
+        observations: observations,
+        observedAt: now,
+        frameWidth: image.width,
+        frameHeight: image.height,
+      );
       setState(() {
         _visibleIds = ids;
         if (events.isNotEmpty) {
@@ -104,6 +112,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           _lastTriggeredRule = events.last.rule.name;
         }
       });
+      for (final event in events) {
+        final report = await _dispatcher.execute(event, ids);
+        if (_closed || !mounted) return;
+        setState(() {
+          _lastActionSummary = report.errors.isNotEmpty
+              ? report.errors.join(' · ')
+              : report.completed.join(' · ');
+        });
+      }
     } catch (error) {
       if (mounted && !_closed) {
         setState(() => _error = '프레임 인식 오류: $error');
@@ -210,6 +227,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                           fontSize: 14,
                         ),
                       ),
+                      if (_lastActionSummary != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _lastActionSummary!,
+                          style: const TextStyle(
+                            color: AppPalette.muted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

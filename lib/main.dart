@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_palette.dart';
 import 'core/rules/automation_rule.dart';
+import 'core/rules/rule_descriptions.dart';
 import 'core/rules/rule_store.dart';
 import 'features/rules/rule_editor_page.dart';
+import 'features/history/event_history_page.dart';
 import 'features/scanner/scanner_page.dart';
 
 void main() => runApp(const PhysicalTriggerApp());
@@ -138,9 +140,8 @@ class _RulesPageState extends State<RulesPage> {
       _rules[index] = AutomationRule(
         id: rule.id,
         name: rule.name,
-        conditions: rule.conditions,
+        conditionTree: rule.conditionTree,
         actions: rule.actions,
-        join: rule.join,
         enabled: enabled,
       );
     });
@@ -174,7 +175,20 @@ class _RulesPageState extends State<RulesPage> {
                       color: AppPalette.muted,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const EventHistoryPage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.history_rounded, size: 19),
+                      label: const Text('실행 기록 보기'),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else
@@ -225,9 +239,10 @@ class _RuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final markerText = rule.conditions
-        .map((condition) => '마커 ${condition.markerId}')
-        .join(rule.join == ConditionJoin.all ? ' · ' : ' 또는 ');
+    final conditionText = describeGroup(rule.conditionTree);
+    final actionText = rule.actions
+        .map((action) => actionLabel(action.kind))
+        .join(' · ');
 
     return Material(
       color: AppPalette.surface,
@@ -273,7 +288,7 @@ class _RuleCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: 20),
                 child: Text(
-                  '$markerText · 화면에 보일 때',
+                  conditionText,
                   style: const TextStyle(fontSize: 14, color: AppPalette.muted),
                 ),
               ),
@@ -288,10 +303,13 @@ class _RuleCard extends StatelessWidget {
                     color: AppPalette.muted,
                   ),
                   const SizedBox(width: 9),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '이벤트 기록',
-                      style: TextStyle(fontSize: 14, color: AppPalette.ink),
+                      actionText,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppPalette.ink,
+                      ),
                     ),
                   ),
                   Switch.adaptive(

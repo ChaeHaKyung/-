@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:physical_trigger/core/rules/automation_rule.dart';
 import 'package:physical_trigger/core/rules/event_engine.dart';
+import 'package:physical_trigger/models/marker_observation.dart';
 
 void main() {
   test('연속 프레임에서 같은 규칙을 중복 실행하지 않는다', () {
@@ -70,6 +73,95 @@ void main() {
     expect(
       engine.evaluate(visibleMarkerIds: {1}, observedAt: DateTime.now()),
       hasLength(1),
+    );
+  });
+  test('하위 OR 그룹을 상위 AND 그룹 안에서 평가한다', () {
+    final t = DateTime.utc(2026, 12, 10);
+    final rule = AutomationRule(
+      id: 'nested',
+      name: '조합 조건',
+      conditionTree: ConditionGroup(
+        children: [
+          const RuleCondition.markerVisible(0),
+          ConditionGroup(
+            join: ConditionJoin.any,
+            children: [
+              const RuleCondition.markerVisible(1),
+              const RuleCondition(kind: ConditionKind.inZone, markerId: 2),
+            ],
+          ),
+        ],
+      ),
+      actions: [const RuleAction.recordEvent()],
+    );
+    final engine = EventEngine([rule]);
+    MarkerObservation marker(int id, double x, double y) => MarkerObservation(
+      id: id,
+      observedAt: t,
+      corners: [
+        Point(x - 5, y - 5),
+        Point(x + 5, y - 5),
+        Point(x + 5, y + 5),
+        Point(x - 5, y + 5),
+      ],
+    );
+    expect(
+      engine.evaluate(
+        observations: [marker(0, 10, 10)],
+        observedAt: t,
+        frameWidth: 100,
+        frameHeight: 100,
+      ),
+      isEmpty,
+    );
+    expect(
+      engine.evaluate(
+        observations: [marker(0, 10, 10), marker(2, 50, 50)],
+        observedAt: t,
+        frameWidth: 100,
+        frameHeight: 100,
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('지속 조건은 연속 인식 후 한 번만 실행한다', () {
+    final t = DateTime.utc(2026, 12, 10);
+    final rule = AutomationRule(
+      id: 'duration',
+      name: '2초 관측',
+      conditions: [
+        const RuleCondition(
+          kind: ConditionKind.visibleFor,
+          markerId: 3,
+          durationSeconds: 2,
+        ),
+      ],
+      actions: [const RuleAction.recordEvent()],
+    );
+    final engine = EventEngine([rule]);
+    for (var i = 0; i < 20; i++) {
+      expect(
+        engine.evaluate(
+          visibleMarkerIds: {3},
+          observedAt: t.add(Duration(milliseconds: i * 100)),
+        ),
+        isEmpty,
+      );
+    }
+    expect(
+      engine.evaluate(
+        visibleMarkerIds: {3},
+        observedAt: t.add(const Duration(seconds: 2)),
+      ),
+      hasLength(1),
+    );
+    expect(
+      engine.evaluate(
+        visibleMarkerIds: {3},
+        observedAt: t.add(const Duration(milliseconds: 2100)),
+      ),
+      isEmpty,
     );
   });
 }

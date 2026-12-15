@@ -7,7 +7,9 @@ import '../../app_palette.dart';
 import '../../core/actions/action_dispatcher.dart';
 import '../../core/rules/automation_rule.dart';
 import '../../core/rules/event_engine.dart';
+import '../../models/marker_observation.dart';
 import 'aruco_frame_detector.dart';
+import 'marker_information_list.dart';
 
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key, required this.rules});
@@ -28,6 +30,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   bool _closed = false;
   String? _error;
   Set<int> _visibleIds = {};
+  List<MarkerObservation> _observations = [];
+  int _frameWidth = 0;
+  int _frameHeight = 0;
   String? _lastTriggeredRule;
   String? _lastActionSummary;
   int _eventCount = 0;
@@ -107,6 +112,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       );
       setState(() {
         _visibleIds = ids;
+        _observations = observations;
+        _frameWidth = image.width;
+        _frameHeight = image.height;
         if (events.isNotEmpty) {
           _eventCount += events.length;
           _lastTriggeredRule = events.last.rule.name;
@@ -198,55 +206,65 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               child: SafeArea(
                 top: false,
                 child: Container(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .55,
+                  ),
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '실행 중 · 활성화된 자동화 ${widget.rules.where((rule) => rule.enabled).length}개',
-                        style: const TextStyle(
-                          color: AppPalette.blue,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        ids.isEmpty
-                            ? '마커를 카메라에 보여 주세요'
-                            : '인식된 마커  ${ids.join(', ')}',
-                        style: const TextStyle(
-                          color: AppPalette.ink,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _lastTriggeredRule == null
-                            ? '충족된 규칙이 아직 없습니다'
-                            : '최근 충족: $_lastTriggeredRule · 총 $_eventCount회',
-                        style: const TextStyle(
-                          color: AppPalette.muted,
-                          fontSize: 14,
-                        ),
-                      ),
-                      if (_lastActionSummary != null) ...[
-                        const SizedBox(height: 6),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          _lastActionSummary!,
+                          '실행 중 · 활성화된 자동화 ${widget.rules.where((rule) => rule.enabled).length}개',
                           style: const TextStyle(
-                            color: AppPalette.muted,
+                            color: AppPalette.blue,
+                            fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          ids.isEmpty
+                              ? '마커를 카메라에 보여 주세요'
+                              : '인식된 마커  ${ids.join(', ')}',
+                          style: const TextStyle(
+                            color: AppPalette.ink,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _lastTriggeredRule == null
+                              ? '충족된 규칙이 아직 없습니다'
+                              : '최근 충족: $_lastTriggeredRule · 총 $_eventCount회',
+                          style: const TextStyle(
+                            color: AppPalette.muted,
+                            fontSize: 14,
+                          ),
+                        ),
+                        if (_lastActionSummary != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _lastActionSummary!,
+                            style: const TextStyle(
+                              color: AppPalette.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                        MarkerInformationList(
+                          observations: _observations,
+                          frameWidth: _frameWidth,
+                          frameHeight: _frameHeight,
+                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),

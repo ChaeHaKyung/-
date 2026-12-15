@@ -9,7 +9,9 @@ import '../../app_palette.dart';
 import '../../core/actions/action_dispatcher.dart';
 import '../../core/rules/automation_rule.dart';
 import '../../core/rules/event_engine.dart';
+import '../../models/marker_observation.dart';
 import 'aruco_frame_detector.dart';
+import 'marker_information_list.dart';
 import 'network_camera_source.dart';
 
 class NetworkCameraSetupPage extends StatefulWidget {
@@ -144,6 +146,9 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
   String? _lastRule;
   String? _lastAction;
   Set<int> _ids = {};
+  List<MarkerObservation> _observations = [];
+  int _frameWidth = 0;
+  int _frameHeight = 0;
   int _eventCount = 0;
   bool _processing = false;
   bool _closed = false;
@@ -168,6 +173,7 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
             if (value != '연결됨') {
               // 연결이 끊긴 동안 이전 마커를 현재 관측으로 보여주지 않는다.
               _ids = {};
+              _observations = [];
               _preview = null;
               _connectionGeneration++;
               _engine = EventEngine(
@@ -251,6 +257,9 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
       );
       setState(() {
         _ids = ids;
+        _observations = observations;
+        _frameWidth = width;
+        _frameHeight = height;
         if (events.isNotEmpty) {
           _eventCount += events.length;
           _lastRule = events.last.rule.name;
@@ -292,6 +301,7 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
         setState(() {
           _status = '일시 중지';
           _ids = {};
+          _observations = [];
           _preview = null;
           _connectionGeneration++;
           _engine = EventEngine(widget.rules, inputSource: RegionInput.network);
@@ -348,49 +358,59 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
             child: SafeArea(
               top: false,
               child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * .55,
+                ),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$_status · 활성화된 자동화 ${widget.rules.where((rule) => rule.enabled).length}개',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppPalette.blue,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      ids.isEmpty ? '마커를 기다리는 중' : '인식된 마커 ${ids.join(', ')}',
-                      style: const TextStyle(
-                        color: AppPalette.ink,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _lastRule == null
-                          ? '충족된 규칙이 아직 없습니다'
-                          : '최근 충족: $_lastRule · 총 $_eventCount회',
-                      style: const TextStyle(color: AppPalette.muted),
-                    ),
-                    if (_lastAction != null) ...[
-                      const SizedBox(height: 6),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        _lastAction!,
+                        '$_status · 활성화된 자동화 ${widget.rules.where((rule) => rule.enabled).length}개',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppPalette.blue,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        ids.isEmpty ? '마커를 기다리는 중' : '인식된 마커 ${ids.join(', ')}',
+                        style: const TextStyle(
+                          color: AppPalette.ink,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _lastRule == null
+                            ? '충족된 규칙이 아직 없습니다'
+                            : '최근 충족: $_lastRule · 총 $_eventCount회',
                         style: const TextStyle(color: AppPalette.muted),
                       ),
+                      if (_lastAction != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _lastAction!,
+                          style: const TextStyle(color: AppPalette.muted),
+                        ),
+                      ],
+                      MarkerInformationList(
+                        observations: _observations,
+                        frameWidth: _frameWidth,
+                        frameHeight: _frameHeight,
+                      ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

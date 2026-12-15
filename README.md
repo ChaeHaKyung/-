@@ -44,6 +44,8 @@ flutter devices
 flutter run -d <기기 ID>
 ```
 
+iPhone에서 디버그 빌드는 Flutter 실행 명령이 연결된 상태에서 열어야 합니다. 홈 화면 아이콘으로 다시 열어 사용할 때는 `flutter run --release -d <기기 ID>`로 릴리스 앱을 설치하세요. 개발용 서명의 만료 기간은 아래 **연결 없이 사용하기** 항목을 확인하세요.
+
 `flutter analyze`로 정적 검사를 할 수 있습니다. 네이티브 OpenCV를 처음 빌드할 때는 시간이 걸립니다. macOS에서 iOS 앱을 빌드하려면 Xcode와 CMake가 필요합니다(`brew install cmake`). Xcode에서 직접 열기 전 `flutter pub get` 또는 `flutter build ios --debug --no-codesign`으로 Flutter의 로컬 설정을 생성하세요. 실제 iPhone 설치에는 Xcode 서명 팀 설정과 기기의 개발자 모드가 필요합니다.
 
 실기기에서는 앱의 **마커 스캔**을 열고 인쇄한 ID 0·1 마커를 비춰 보세요. 화면 아래에 인식된 ID와 최근 충족된 규칙이 나타납니다. iOS는 첫 실행에서 카메라 권한을 허용해야 합니다. 알림 동작을 처음 실행할 때는 알림 권한도 허용해야 합니다. macOS의 Device Hub로 iPhone 화면을 미러링하는 동안 기본 카메라 앱까지 검게 보이면 Device Hub를 종료하고 기기에서 다시 확인하세요. 시뮬레이터에서는 카메라 영상을 사용할 수 없으므로 실제 종이 인식은 실기기에서 확인해야 합니다.

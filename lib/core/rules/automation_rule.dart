@@ -7,12 +7,34 @@ enum ConditionKind {
   markerDisappeared,
   visibleFor,
   inZone,
+  inDrawnRegion,
   movedBy,
   rotatedBy,
   markersNear,
 }
 
 enum MarkerZone { top, bottom, left, right, center }
+
+enum RegionInput { phone, network }
+
+// 영상 크기에 관계없이 같은 구역을 쓸 수 있도록 0~1 비율로 저장한다.
+class DrawnRegion {
+  const DrawnRegion({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  }) : assert(left >= 0 && left < right && right <= 1),
+       assert(top >= 0 && top < bottom && bottom <= 1);
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  bool contains(double x, double y) =>
+      x >= left && x <= right && y >= top && y <= bottom;
+}
 
 enum ActionKind { recordEvent, notification, vibrate }
 
@@ -48,6 +70,8 @@ class RuleCondition extends ConditionNode {
     this.threshold = 0,
     this.durationSeconds = 0,
     this.zone = MarkerZone.center,
+    this.drawnRegion,
+    this.regionInput = RegionInput.phone,
   });
 
   const RuleCondition.markerVisible(this.markerId)
@@ -55,7 +79,9 @@ class RuleCondition extends ConditionNode {
       otherMarkerId = null,
       threshold = 0,
       durationSeconds = 0,
-      zone = MarkerZone.center;
+      zone = MarkerZone.center,
+      drawnRegion = null,
+      regionInput = RegionInput.phone;
 
   final ConditionKind kind;
   final int markerId;
@@ -64,6 +90,8 @@ class RuleCondition extends ConditionNode {
   final double threshold;
   final int durationSeconds;
   final MarkerZone zone;
+  final DrawnRegion? drawnRegion;
+  final RegionInput regionInput;
 }
 
 class RuleAction {

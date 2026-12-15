@@ -6,6 +6,7 @@ String conditionKindLabel(ConditionKind kind) => switch (kind) {
   ConditionKind.markerDisappeared => '화면에서 사라짐',
   ConditionKind.visibleFor => '계속 보임',
   ConditionKind.inZone => '지정 영역에 있음',
+  ConditionKind.inDrawnRegion => '지정한 적치 구역에 있음',
   ConditionKind.movedBy => '처음 위치에서 이동',
   ConditionKind.rotatedBy => '처음 각도에서 회전',
   ConditionKind.markersNear => '다른 마커와 가까움',
@@ -28,6 +29,8 @@ String describeCondition(RuleCondition condition) {
       '마커 $id가 ${condition.durationSeconds}초 이상 사라졌을 때',
     ConditionKind.visibleFor => '마커 $id가 ${condition.durationSeconds}초 이상 보일 때',
     ConditionKind.inZone => '마커 $id가 화면 ${zoneLabel(condition.zone)}에 있을 때',
+    ConditionKind.inDrawnRegion =>
+      '마커 $id가 ${condition.regionInput == RegionInput.phone ? '이 폰' : '다른 카메라'}의 적치 구역에 ${condition.durationSeconds}초 이상 있을 때',
     ConditionKind.movedBy =>
       '마커 $id가 처음 위치에서 화면 너비의 ${condition.threshold.toStringAsFixed(0)}% 이상 이동할 때',
     ConditionKind.rotatedBy =>

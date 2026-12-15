@@ -164,4 +164,100 @@ void main() {
       isEmpty,
     );
   });
+
+  test('그린 적치 구역에 마커 중심이 2초 머물면 실행하고 이탈 후 다시 판정한다', () {
+    final start = DateTime.utc(2026, 12, 15);
+    final rule = AutomationRule(
+      id: 'storage-zone',
+      name: '상자 적치 확인',
+      conditions: [
+        const RuleCondition(
+          kind: ConditionKind.inDrawnRegion,
+          markerId: 7,
+          drawnRegion: DrawnRegion(left: .3, top: .3, right: .7, bottom: .7),
+          durationSeconds: 2,
+        ),
+      ],
+      actions: [const RuleAction.recordEvent()],
+    );
+    final engine = EventEngine([rule]);
+    List<AutomationEvent> observe(double x, double y, int milliseconds) {
+      final at = start.add(Duration(milliseconds: milliseconds));
+      return engine.evaluate(
+        observations: [
+          MarkerObservation(
+            id: 7,
+            observedAt: at,
+            corners: [
+              Point(x - 5, y - 5),
+              Point(x + 5, y - 5),
+              Point(x + 5, y + 5),
+              Point(x - 5, y + 5),
+            ],
+          ),
+        ],
+        observedAt: at,
+        frameWidth: 100,
+        frameHeight: 100,
+      );
+    }
+
+    expect(observe(20, 50, 0), isEmpty);
+    expect(observe(50, 50, 100), isEmpty);
+    for (var ms = 200; ms < 2100; ms += 100) {
+      expect(observe(50, 50, ms), isEmpty);
+    }
+    expect(observe(50, 50, 2100), hasLength(1));
+    expect(observe(50, 50, 2200), isEmpty);
+    expect(observe(80, 50, 2300), isEmpty);
+    for (var ms = 2400; ms < 4400; ms += 100) {
+      expect(observe(50, 50, ms), isEmpty);
+    }
+    expect(observe(50, 50, 4400), hasLength(1));
+  });
+
+  test('다른 카메라에서 그린 구역은 해당 영상에서만 판정한다', () {
+    final at = DateTime.utc(2026, 12, 15);
+    final rule = AutomationRule(
+      id: 'network-zone',
+      name: '외부 카메라 구역',
+      conditions: [
+        const RuleCondition(
+          kind: ConditionKind.inDrawnRegion,
+          markerId: 7,
+          drawnRegion: DrawnRegion(left: .2, top: .2, right: .8, bottom: .8),
+          regionInput: RegionInput.network,
+          durationSeconds: 1,
+        ),
+      ],
+      actions: [const RuleAction.recordEvent()],
+    );
+    final marker = MarkerObservation(
+      id: 7,
+      observedAt: at,
+      corners: [
+        const Point(40, 40),
+        const Point(60, 40),
+        const Point(60, 60),
+        const Point(40, 60),
+      ],
+    );
+    List<AutomationEvent> evaluate(EventEngine engine, DateTime time) =>
+        engine.evaluate(
+          observations: [marker],
+          observedAt: time,
+          frameWidth: 100,
+          frameHeight: 100,
+        );
+
+    final phone = EventEngine([rule]);
+    final network = EventEngine([rule], inputSource: RegionInput.network);
+    expect(evaluate(phone, at), isEmpty);
+    expect(evaluate(phone, at.add(const Duration(seconds: 2))), isEmpty);
+    expect(evaluate(network, at), isEmpty);
+    for (var ms = 100; ms < 1000; ms += 100) {
+      expect(evaluate(network, at.add(Duration(milliseconds: ms))), isEmpty);
+    }
+    expect(evaluate(network, at.add(const Duration(seconds: 1))), hasLength(1));
+  });
 }

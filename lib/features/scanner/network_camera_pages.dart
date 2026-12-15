@@ -132,7 +132,10 @@ class NetworkScannerPage extends StatefulWidget {
 class _NetworkScannerPageState extends State<NetworkScannerPage>
     with WidgetsBindingObserver {
   late final ArucoFrameDetector _detector = ArucoFrameDetector();
-  late EventEngine _engine = EventEngine(widget.rules);
+  late EventEngine _engine = EventEngine(
+    widget.rules,
+    inputSource: RegionInput.network,
+  );
   final AutomationActionRunner _actions = AutomationActionRunner();
   NetworkCameraSource? _source;
   Future<void>? _pendingFrame;
@@ -167,7 +170,10 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
               _ids = {};
               _preview = null;
               _connectionGeneration++;
-              _engine = EventEngine(widget.rules);
+              _engine = EventEngine(
+                widget.rules,
+                inputSource: RegionInput.network,
+              );
             }
           });
         }
@@ -288,7 +294,7 @@ class _NetworkScannerPageState extends State<NetworkScannerPage>
           _ids = {};
           _preview = null;
           _connectionGeneration++;
-          _engine = EventEngine(widget.rules);
+          _engine = EventEngine(widget.rules, inputSource: RegionInput.network);
         });
       }
     } else if (state == AppLifecycleState.resumed &&

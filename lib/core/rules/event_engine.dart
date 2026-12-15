@@ -15,16 +15,20 @@ class EventEngine {
   EventEngine(
     Iterable<AutomationRule> rules, {
     this.missingGracePeriod = const Duration(milliseconds: 350),
+    this.inputSource = RegionInput.phone,
   }) : _rules = List.of(rules);
 
   final List<AutomationRule> _rules;
   final Duration missingGracePeriod;
+  final RegionInput inputSource;
   final Map<String, bool> _previousMatches = {};
   final Map<int, DateTime> _firstSeenAt = {};
   final Map<int, DateTime> _lastSeenAt = {};
   final Map<int, Point<double>> _originCenter = {};
   final Map<int, double> _originAngle = {};
   final Map<int, MarkerObservation> _current = {};
+  final Map<RuleCondition, DateTime> _regionEnteredAt = {};
+  final Map<RuleCondition, DateTime> _regionLastSeenAt = {};
   final Set<int> _appeared = {};
   int _frameWidth = 1;
   int _frameHeight = 1;
@@ -73,13 +77,17 @@ class EventEngine {
     return events;
   }
 
-  bool _matchesNode(ConditionNode node, DateTime at) => switch (node) {
-    RuleCondition condition => _matches(condition, at),
-    ConditionGroup group =>
-      group.join == ConditionJoin.all
-          ? group.children.every((item) => _matchesNode(item, at))
-          : group.children.any((item) => _matchesNode(item, at)),
-  };
+  bool _matchesNode(ConditionNode node, DateTime at) {
+    if (node is RuleCondition) return _matches(node, at);
+    final group = node as ConditionGroup;
+    // 앞선 조건의 결과와 관계없이 모든 조건의 체류 시간을 매 프레임 갱신한다.
+    final results = [
+      for (final child in group.children) _matchesNode(child, at),
+    ];
+    return group.join == ConditionJoin.all
+        ? results.every((value) => value)
+        : results.any((value) => value);
+  }
 
   bool _matches(RuleCondition condition, DateTime at) {
     final id = condition.markerId;
@@ -98,6 +106,7 @@ class EventEngine {
             at.difference(_firstSeenAt[id]!) >=
                 Duration(seconds: condition.durationSeconds),
       ConditionKind.inZone => item != null && _inZone(item, condition.zone),
+      ConditionKind.inDrawnRegion => _insideDrawnRegion(condition, item, at),
       ConditionKind.movedBy =>
         item != null &&
             _originCenter[id] != null &&
@@ -123,6 +132,40 @@ class EventEngine {
     if (last == null) return false;
     final elapsed = at.difference(last);
     return !elapsed.isNegative && elapsed <= missingGracePeriod;
+  }
+
+  // 프레임을 잠깐 놓쳐도 체류 시간을 유지하되, 구역 밖으로 나가면 즉시 초기화한다.
+  bool _insideDrawnRegion(
+    RuleCondition condition,
+    MarkerObservation? item,
+    DateTime at,
+  ) {
+    final region = condition.drawnRegion;
+    if (region == null || condition.regionInput != inputSource) return false;
+    if (item == null) {
+      final last = _regionLastSeenAt[condition];
+      if (last == null || at.difference(last) > missingGracePeriod) {
+        _regionEnteredAt.remove(condition);
+        _regionLastSeenAt.remove(condition);
+        return false;
+      }
+    } else if (region.contains(
+      item.center.x / _frameWidth,
+      item.center.y / _frameHeight,
+    )) {
+      final last = _regionLastSeenAt[condition];
+      if (last == null || at.difference(last) > missingGracePeriod) {
+        _regionEnteredAt[condition] = at;
+      }
+      _regionLastSeenAt[condition] = at;
+    } else {
+      _regionEnteredAt.remove(condition);
+      _regionLastSeenAt.remove(condition);
+      return false;
+    }
+    final entered = _regionEnteredAt[condition];
+    return entered != null &&
+        at.difference(entered) >= Duration(seconds: condition.durationSeconds);
   }
 
   bool _inZone(MarkerObservation item, MarkerZone zone) {

@@ -85,6 +85,14 @@ class PreferencesRuleStore implements RuleStore {
       'threshold': condition.threshold,
       'durationSeconds': condition.durationSeconds,
       'zone': condition.zone.name,
+      'regionInput': condition.regionInput.name,
+      if (condition.drawnRegion case final region?)
+        'drawnRegion': {
+          'left': region.left,
+          'top': region.top,
+          'right': region.right,
+          'bottom': region.bottom,
+        },
     },
   };
 
@@ -104,6 +112,18 @@ class PreferencesRuleStore implements RuleStore {
       threshold: (map['threshold'] as num? ?? 0).toDouble(),
       durationSeconds: map['durationSeconds'] as int? ?? 0,
       zone: MarkerZone.values.byName(map['zone'] as String? ?? 'center'),
+      regionInput: RegionInput.values.byName(
+        map['regionInput'] as String? ?? 'phone',
+      ),
+      drawnRegion: switch (map['drawnRegion']) {
+        final Map<String, dynamic> region => DrawnRegion(
+          left: (region['left'] as num).toDouble(),
+          top: (region['top'] as num).toDouble(),
+          right: (region['right'] as num).toDouble(),
+          bottom: (region['bottom'] as num).toDouble(),
+        ),
+        _ => null,
+      },
     );
   }
 

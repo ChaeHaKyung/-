@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_palette.dart';
 import '../../core/rules/automation_rule.dart';
 import '../../core/rules/rule_descriptions.dart';
+import 'region_picker_page.dart';
 
 class RuleEditorPage extends StatefulWidget {
   const RuleEditorPage({super.key, this.initialRule});
@@ -547,6 +548,8 @@ class _ConditionEditorDialog extends StatefulWidget {
 class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
   late ConditionKind _kind;
   late MarkerZone _zone;
+  DrawnRegion? _drawnRegion;
+  RegionInput _regionInput = RegionInput.phone;
   late final TextEditingController _marker;
   late final TextEditingController _other;
   late final TextEditingController _threshold;
@@ -559,6 +562,8 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
     final old = widget.initial;
     _kind = old?.kind ?? ConditionKind.markerVisible;
     _zone = old?.zone ?? MarkerZone.center;
+    _drawnRegion = old?.drawnRegion;
+    _regionInput = old?.regionInput ?? RegionInput.phone;
     _marker = TextEditingController(text: '${old?.markerId ?? 0}');
     _other = TextEditingController(text: '${old?.otherMarkerId ?? 1}');
     _threshold = TextEditingController(
@@ -606,10 +611,15 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
     final needsDuration = {
       ConditionKind.markerDisappeared,
       ConditionKind.visibleFor,
+      ConditionKind.inDrawnRegion,
     }.contains(_kind);
     if (needsDuration &&
         (duration == null || duration < 1 || duration > 3600)) {
       setState(() => _error = '지속 시간은 1~3600초 사이여야 합니다.');
+      return;
+    }
+    if (_kind == ConditionKind.inDrawnRegion && _drawnRegion == null) {
+      setState(() => _error = '카메라 화면에서 구역을 먼저 그려 주세요.');
       return;
     }
     Navigator.pop(
@@ -621,6 +631,8 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
         threshold: needsThreshold ? threshold! : 0,
         durationSeconds: needsDuration ? duration! : 0,
         zone: _zone,
+        drawnRegion: _kind == ConditionKind.inDrawnRegion ? _drawnRegion : null,
+        regionInput: _regionInput,
       ),
     );
   }
@@ -635,6 +647,7 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
     final durationKind = {
       ConditionKind.markerDisappeared,
       ConditionKind.visibleFor,
+      ConditionKind.inDrawnRegion,
     }.contains(_kind);
     return AlertDialog(
       title: Text(widget.initial == null ? '조건 추가' : '조건 편집'),
@@ -687,6 +700,38 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
                   onChanged: (value) => setState(() => _zone = value ?? _zone),
                 ),
               ],
+              if (_kind == ConditionKind.inDrawnRegion) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    final selected = await Navigator.of(context)
+                        .push<RegionSelection>(
+                          MaterialPageRoute(
+                            builder: (_) => RegionPickerPage(
+                              initialRegion: _drawnRegion,
+                              initialInput: _regionInput,
+                            ),
+                          ),
+                        );
+                    if (selected != null && mounted) {
+                      setState(() {
+                        _drawnRegion = selected.region;
+                        _regionInput = selected.input;
+                        _error = null;
+                      });
+                    }
+                  },
+                  icon: const Icon(Icons.crop_free_rounded),
+                  label: Text(
+                    _drawnRegion == null ? '카메라에서 구역 그리기' : '구역 다시 그리기',
+                  ),
+                ),
+                if (_drawnRegion != null)
+                  Text(
+                    '${_regionInput == RegionInput.phone ? '이 폰' : '다른 카메라'}의 구역이 설정됐어요. 카메라를 같은 위치에 고정해 주세요.',
+                  ),
+              ],
               if (thresholdKind) ...[
                 const SizedBox(height: 12),
                 TextField(
@@ -709,7 +754,11 @@ class _ConditionEditorDialogState extends State<_ConditionEditorDialog> {
                 TextField(
                   controller: _duration,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '지속 시간 (초)'),
+                  decoration: InputDecoration(
+                    labelText: _kind == ConditionKind.inDrawnRegion
+                        ? '구역 안에 머무를 시간 (초)'
+                        : '지속 시간 (초)',
+                  ),
                 ),
               ],
               if (_error != null) ...[
